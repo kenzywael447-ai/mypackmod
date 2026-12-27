@@ -4,10 +4,36 @@
 #include <link.h>
 #include <pthread.h>
 #include <unistd.h>
+#include <sys/stat.h>
+#include <cstdarg>
 #include <cstdio>
 #include <cstring>
 
-#define LOG(...) __android_log_print(ANDROID_LOG_INFO, "MyPackMod", __VA_ARGS__)
+// Writes to logcat and to /sdcard/Android/data/<package>/files/mypackmod.txt
+static void LOG(const char *fmt, ...) {
+    char msg[256];
+    va_list a;
+    va_start(a, fmt);
+    vsnprintf(msg, sizeof msg, fmt, a);
+    va_end(a);
+    __android_log_print(ANDROID_LOG_INFO, "MyPackMod", "%s", msg);
+
+    char pkg[128] = {0};
+    if (FILE *c = fopen("/proc/self/cmdline", "r")) {
+        fread(pkg, 1, sizeof pkg - 1, c);
+        fclose(c);
+    }
+    char path[256];
+    snprintf(path, sizeof path, "/sdcard/Android/data/%s", pkg);
+    mkdir(path, 0770);
+    strncat(path, "/files", sizeof path - strlen(path) - 1);
+    mkdir(path, 0770);
+    strncat(path, "/mypackmod.txt", sizeof path - strlen(path) - 1);
+    if (FILE *f = fopen(path, "a")) {
+        fprintf(f, "%s\n", msg);
+        fclose(f);
+    }
+}
 
 static const char *kExpected = "fe42af0577971740c92ff18cd32978ef4287d824";
 
